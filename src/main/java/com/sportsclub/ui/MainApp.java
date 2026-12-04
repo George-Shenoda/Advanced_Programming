@@ -193,6 +193,7 @@ public class MainApp extends Application {
     private Button createSvgButton(String svgContent, Stage stage, String actionType) {
         SVGPath path = new SVGPath();
         path.setContent(svgContent);
+        path.setFill(Color.TRANSPARENT);
         path.setStroke(Color.web("#cbd5e1"));
         path.setStrokeWidth(1.2);
         path.setStrokeLineCap(StrokeLineCap.ROUND);
