@@ -18,7 +18,7 @@ public class GenericSorter {
      * @param <E>  the element type, which must implement {@link Comparable}
      * @param list the list to be sorted in place (ignored if null or size &lt; 2)
      */
-    public static <E extends Comparable<E>> void sort(ArrayList<E> list) {
+    public static <E extends Comparable<? super E>> void sort(ArrayList<E> list) {
         sort(list, false);
     }
 
@@ -29,7 +29,7 @@ public class GenericSorter {
      * @param list the list to be sorted in place (ignored if null or size &lt; 2)
      * @param desc {@code true} for descending order, {@code false} for ascending order
      */
-    public static <E extends Comparable<E>> void sort(ArrayList<E> list, boolean desc) {
+    public static <E extends Comparable<? super E>> void sort(ArrayList<E> list, boolean desc)  {
         if (list == null || list.size() < 2) {
             return;
         }
