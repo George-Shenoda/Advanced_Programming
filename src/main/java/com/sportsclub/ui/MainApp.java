@@ -24,6 +24,8 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.scene.Cursor;
+import javafx.scene.input.MouseEvent;
 
 public class MainApp extends Application {
 
@@ -58,11 +60,80 @@ public class MainApp extends Application {
             scene.getStylesheets().add(cssUrl.toExternalForm());
         }
 
+        enableWindowResize(stage, scene);
         stage.setTitle("Sports Club Management System");
         stage.setScene(scene);
         stage.show();
     }
 
+    private void enableWindowResize(Stage stage, Scene scene) {
+        final int border = 6;
+        final double minW = 900;
+        final double minH = 600;
+        final double[] start = new double[6];
+
+        scene.addEventFilter(MouseEvent.MOUSE_MOVED, e -> {
+            if (isMaximized) {
+                scene.setCursor(Cursor.DEFAULT);
+                return;
+            }
+            double x = e.getSceneX(), y = e.getSceneY();
+            double w = stage.getWidth(), h = stage.getHeight();
+            boolean left = x < border, right = x > w - border;
+            boolean top = y < border, bottom = y > h - border;
+
+            if (left && top) scene.setCursor(Cursor.NW_RESIZE);
+            else if (right && top) scene.setCursor(Cursor.NE_RESIZE);
+            else if (left && bottom) scene.setCursor(Cursor.SW_RESIZE);
+            else if (right && bottom) scene.setCursor(Cursor.SE_RESIZE);
+            else if (left) scene.setCursor(Cursor.W_RESIZE);
+            else if (right) scene.setCursor(Cursor.E_RESIZE);
+            else if (top) scene.setCursor(Cursor.N_RESIZE);
+            else if (bottom) scene.setCursor(Cursor.S_RESIZE);
+            else scene.setCursor(Cursor.DEFAULT);
+        });
+
+        scene.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            if (!isMaximized && scene.getCursor() != Cursor.DEFAULT) {
+                start[0] = e.getScreenX();
+                start[1] = e.getScreenY();
+                start[2] = stage.getX();
+                start[3] = stage.getY();
+                start[4] = stage.getWidth();
+                start[5] = stage.getHeight();
+                e.consume(); // يمنع تعارض السحب من الحافة العلوية مع تحريك النافذة
+            }
+        });
+
+        scene.addEventFilter(MouseEvent.MOUSE_DRAGGED, e -> {
+            Cursor c = scene.getCursor();
+            if (isMaximized || c == Cursor.DEFAULT) {
+                return;
+            }
+
+            double dx = e.getScreenX() - start[0];
+            double dy = e.getScreenY() - start[1];
+
+            if (c == Cursor.E_RESIZE || c == Cursor.NE_RESIZE || c == Cursor.SE_RESIZE) {
+                stage.setWidth(Math.max(minW, start[4] + dx));
+            }
+            if (c == Cursor.S_RESIZE || c == Cursor.SW_RESIZE || c == Cursor.SE_RESIZE) {
+                stage.setHeight(Math.max(minH, start[5] + dy));
+            }
+            if (c == Cursor.W_RESIZE || c == Cursor.NW_RESIZE || c == Cursor.SW_RESIZE) {
+                double newW = Math.max(minW, start[4] - dx);
+                stage.setX(start[2] + (start[4] - newW));
+                stage.setWidth(newW);
+            }
+            if (c == Cursor.N_RESIZE || c == Cursor.NW_RESIZE || c == Cursor.NE_RESIZE) {
+                double newH = Math.max(minH, start[5] - dy);
+                stage.setY(start[3] + (start[5] - newH));
+                stage.setHeight(newH);
+            }
+            e.consume();
+        });
+    }
+    
     private HBox buildTitleBar(Stage stage, Image appIcon) {
         HBox titleBar = new HBox(10);
         titleBar.setAlignment(Pos.CENTER_LEFT);
