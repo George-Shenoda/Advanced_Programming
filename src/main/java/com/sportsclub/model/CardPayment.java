@@ -10,8 +10,8 @@ import com.sportsclub.exceptions.PaymentFailedException;
  */
 public class CardPayment extends Payment {
 
-    private final String cardHolder;
-    private final String lastFourDigits;
+    private String cardHolder;
+    private String lastFourDigits;
 
     /**
      * Constructs a new {@code CardPayment} after validating payment and card details.
@@ -30,20 +30,9 @@ public class CardPayment extends Payment {
                        double originalAmount, double discountPercent,
                        String cardHolder, String cardNumber, String cvv) throws InvalidInputException {
         super(memberId, memberName, itemDescription, originalAmount, discountPercent);
-
-        if (cardHolder == null || cardHolder.isBlank()) {
-            throw new InvalidInputException("Cardholder name is required.");
-        }
-        String digits = (cardNumber == null) ? "" : cardNumber.replaceAll("[\\s-]", "");
-        if (!digits.matches("\\d{12,19}")) {
-            throw new InvalidInputException("Enter a valid card number (12–19 digits).");
-        }
-        if (cvv == null || !cvv.matches("\\d{3,4}")) {
-            throw new InvalidInputException("Enter a valid 3- or 4-digit CVV.");
-        }
-
-        this.cardHolder = cardHolder.trim();
-        this.lastFourDigits = digits.substring(digits.length() - 4);
+        setCardHolder(cardHolder);
+        setCardNumber(cardNumber);
+        validateCvv(cvv);
     }
 
     public String getCardHolder() {
@@ -54,6 +43,27 @@ public class CardPayment extends Payment {
         return lastFourDigits;
     }
 
+    public final void setCardHolder(String cardHolder) throws InvalidInputException {
+        if (cardHolder == null || cardHolder.isBlank()) {
+            throw new InvalidInputException("Cardholder name is required.");
+        }
+        this.cardHolder = cardHolder.trim();
+    }
+
+    public final void setCardNumber(String cardNumber) throws InvalidInputException {
+        String digits = (cardNumber == null) ? "" : cardNumber.replaceAll("[\\s-]", "");
+        if (!digits.matches("\\d{12,19}")) {
+            throw new InvalidInputException("Enter a valid card number (12–19 digits).");
+        }
+        this.lastFourDigits = digits.substring(digits.length() - 4);
+    }
+
+    private static void validateCvv(String cvv) throws InvalidInputException {
+        if (cvv == null || !cvv.matches("\\d{3,4}")) {
+            throw new InvalidInputException("Enter a valid 3- or 4-digit CVV.");
+        }
+    }
+
     @Override
     public void processPayment() throws PaymentFailedException {
         if (isPaid()) {
@@ -62,7 +72,6 @@ public class CardPayment extends Payment {
         if (getFinalAmount() <= 0) {
             throw new PaymentFailedException("The payment amount must be greater than zero.");
         }
-        // Simulated approval for coursework; no real card transaction is performed.
         markPaid();
     }
 

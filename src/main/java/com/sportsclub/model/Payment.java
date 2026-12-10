@@ -1,4 +1,4 @@
-               package com.sportsclub.model;
+package com.sportsclub.model;
 
 import com.sportsclub.exceptions.InvalidInputException;
 import com.sportsclub.interfaces.Payable;
@@ -17,13 +17,12 @@ public abstract class Payment implements Payable, Comparable<Payment> {
             DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
 
     private final String paymentId;
-    private final int memberId;
-    private final String memberName;
-    private final String itemDescription;
-    private final double originalAmount;
-    private final double discountPercent;
-    private final double finalAmount;
     private final LocalDateTime paymentDate;
+    private int memberId;
+    private String memberName;
+    private String itemDescription;
+    private double originalAmount;
+    private double discountPercent;
     private String status = "PENDING";
 
     /**
@@ -38,35 +37,18 @@ public abstract class Payment implements Payable, Comparable<Payment> {
      */
     protected Payment(int memberId, String memberName, String itemDescription,
                       double originalAmount, double discountPercent) throws InvalidInputException {
-        if (memberId <= 0) {
-            throw new InvalidInputException("Member ID must be greater than 0.");
-        }
-        if (memberName == null || memberName.isBlank()) {
-            throw new InvalidInputException("Member name is required.");
-        }
-        if (itemDescription == null || itemDescription.isBlank()) {
-            throw new InvalidInputException("Activity or subscription is required.");
-        }
-        if (!Double.isFinite(originalAmount) || originalAmount <= 0) {
-            throw new InvalidInputException("Amount must be greater than zero.");
-        }
-        if (!Double.isFinite(discountPercent) || discountPercent < 0 || discountPercent >= 100) {
-            throw new InvalidInputException("Discount must be at least 0% and less than 100%.");
-        }
-
         this.paymentId = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
-        this.memberId = memberId;
-        this.memberName = memberName.trim();
-        this.itemDescription = itemDescription.trim();
-        this.originalAmount = originalAmount;
-        this.discountPercent = discountPercent;
-        this.finalAmount = originalAmount * (1.0 - discountPercent / 100.0);
         this.paymentDate = LocalDateTime.now();
+        setMemberId(memberId);
+        setMemberName(memberName);
+        setItemDescription(itemDescription);
+        setOriginalAmount(originalAmount);
+        setDiscountPercent(discountPercent);
     }
 
     @Override
-    public double getFinalAmount() {
-        return finalAmount;
+    public final double getFinalAmount() {
+        return originalAmount * (1.0 - discountPercent / 100.0);
     }
 
     public String getPaymentId() {
@@ -101,6 +83,41 @@ public abstract class Payment implements Payable, Comparable<Payment> {
         return status;
     }
 
+    public final void setMemberId(int memberId) throws InvalidInputException {
+        if (memberId <= 0) {
+            throw new InvalidInputException("Member ID must be greater than 0.");
+        }
+        this.memberId = memberId;
+    }
+
+    public final void setMemberName(String memberName) throws InvalidInputException {
+        if (memberName == null || memberName.isBlank()) {
+            throw new InvalidInputException("Member name is required.");
+        }
+        this.memberName = memberName.trim();
+    }
+
+    public final void setItemDescription(String itemDescription) throws InvalidInputException {
+        if (itemDescription == null || itemDescription.isBlank()) {
+            throw new InvalidInputException("Activity or subscription is required.");
+        }
+        this.itemDescription = itemDescription.trim();
+    }
+
+    public final void setOriginalAmount(double originalAmount) throws InvalidInputException {
+        if (!Double.isFinite(originalAmount) || originalAmount <= 0) {
+            throw new InvalidInputException("Amount must be greater than zero.");
+        }
+        this.originalAmount = originalAmount;
+    }
+
+    public final void setDiscountPercent(double discountPercent) throws InvalidInputException {
+        if (!Double.isFinite(discountPercent) || discountPercent < 0 || discountPercent >= 100) {
+            throw new InvalidInputException("Discount must be at least 0% and less than 100%.");
+        }
+        this.discountPercent = discountPercent;
+    }
+
     protected void markPaid() {
         this.status = "PAID";
     }
@@ -118,21 +135,32 @@ public abstract class Payment implements Payable, Comparable<Payment> {
 
     @Override
     public String generateReceipt() {
-        return """
-               ========== SPORTS CLUB RECEIPT ==========
-               Receipt / Payment ID: """ + paymentId + "\n"
-                + "Date: " + paymentDate.format(RECEIPT_DATE_FORMAT) + "\n"
-                + "Member ID: #" + memberId + "\n"
-                + "Member: " + memberName + "\n"
-                + "For: " + itemDescription + "\n"
-                + String.format(Locale.US, "Original amount: %.2f EGP%n", originalAmount)
-                + String.format(Locale.US, "Discount (%.2f%%): -%.2f EGP%n",
-                        discountPercent, originalAmount - finalAmount)
-                + String.format(Locale.US, "FINAL AMOUNT: %.2f EGP%n", finalAmount)
-                + "Payment method: " + getPaymentMethod() + "\n"
-                + "Status: " + status + "\n"
-                + "=========================================\n"
-                + "Thank you for choosing our sports club!";
+        double finalAmount = getFinalAmount();
+        return String.format(Locale.US, """
+                ========== SPORTS CLUB RECEIPT ==========
+                Receipt / Payment ID: %s
+                Date: %s
+                Member ID: #%d
+                Member: %s
+                For: %s
+                Original amount: %.2f EGP
+                Discount (%.2f%%): -%.2f EGP
+                FINAL AMOUNT: %.2f EGP
+                Payment method: %s
+                Status: %s
+                =========================================
+                Thank you for choosing our sports club!""",
+                paymentId,
+                paymentDate.format(RECEIPT_DATE_FORMAT),
+                memberId,
+                memberName,
+                itemDescription,
+                originalAmount,
+                discountPercent,
+                originalAmount - finalAmount,
+                finalAmount,
+                getPaymentMethod(),
+                status);
     }
 
     @Override
@@ -147,7 +175,7 @@ public abstract class Payment implements Payable, Comparable<Payment> {
     @Override
     public String toString() {
         return "[" + paymentId + "] #" + memberId + " " + memberName
-                + " | " + String.format(Locale.US, "%.2f EGP", finalAmount)
+                + " | " + String.format(Locale.US, "%.2f EGP", getFinalAmount())
                 + " | " + getPaymentMethod() + " (" + status + ")";
     }
 }

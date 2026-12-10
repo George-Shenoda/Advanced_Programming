@@ -1,17 +1,30 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.sportsclub.model;
 
 import com.sportsclub.exceptions.InvalidInputException;
+import java.util.Locale;
 
+/**
+ * Represents an individual sports activity that may require specialized equipment
+ * for an additional monthly fee.
+ */
 public class IndividualSport extends SportsActivity {
 
     private boolean requiresEquipment;
     private double equipmentFee;
 
-    public IndividualSport(int id, String name, double baseFee, int maxCapacity, boolean requiresEquipment, double equipmentFee) throws InvalidInputException {
+    /**
+     * Constructs a new {@code IndividualSport} after validating all fields.
+     *
+     * @param id                unique positive activity identifier
+     * @param name              activity name
+     * @param baseFee           base monthly fee in EGP
+     * @param maxCapacity       maximum number of enrolled members
+     * @param requiresEquipment {@code true} if club equipment is required
+     * @param equipmentFee      additional equipment fee in EGP (must be finite and non-negative)
+     * @throws InvalidInputException if any field fails validation
+     */
+    public IndividualSport(int id, String name, double baseFee, int maxCapacity,
+                           boolean requiresEquipment, double equipmentFee) throws InvalidInputException {
         super(id, name, baseFee, maxCapacity);
         setRequiresEquipment(requiresEquipment);
         setEquipmentFee(equipmentFee);
@@ -19,11 +32,7 @@ public class IndividualSport extends SportsActivity {
 
     @Override
     public double calculateMonthlyFee() {
-        if (requiresEquipment) {
-            return getBaseFee() + equipmentFee;
-        } else {
-            return getBaseFee();
-        }
+        return requiresEquipment ? (getBaseFee() + equipmentFee) : getBaseFee();
     }
 
     @Override
@@ -33,14 +42,15 @@ public class IndividualSport extends SportsActivity {
 
     @Override
     public String getDetails() {
-        return "Requires Equipment: " + requiresEquipment + ", Equipment Fee: " + equipmentFee;
+        return "Requires Equipment: " + (requiresEquipment ? "Yes" : "No")
+                + ", Equipment Fee: " + String.format(Locale.US, "%.2f EGP", equipmentFee);
     }
 
     public boolean isRequiresEquipment() {
         return requiresEquipment;
     }
 
-    public void setRequiresEquipment(boolean requiresEquipment) {
+    public final void setRequiresEquipment(boolean requiresEquipment) {
         this.requiresEquipment = requiresEquipment;
     }
 
@@ -48,9 +58,9 @@ public class IndividualSport extends SportsActivity {
         return equipmentFee;
     }
 
-    public void setEquipmentFee(double equipmentFee) throws InvalidInputException {
-        if (equipmentFee < 0) {
-            throw new InvalidInputException("Equipment fee cannot be negative.");
+    public final void setEquipmentFee(double equipmentFee) throws InvalidInputException {
+        if (!Double.isFinite(equipmentFee) || equipmentFee < 0) {
+            throw new InvalidInputException("Equipment fee must be a valid non-negative number.");
         }
         this.equipmentFee = equipmentFee;
     }
