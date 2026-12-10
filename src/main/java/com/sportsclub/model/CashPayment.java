@@ -9,7 +9,7 @@ import com.sportsclub.exceptions.PaymentFailedException;
  */
 public class CashPayment extends Payment {
 
-    private final double cashReceived;
+    private double cashReceived;
 
     /**
      * Constructs a new {@code CashPayment} after validating all payment fields
@@ -27,14 +27,18 @@ public class CashPayment extends Payment {
                        double originalAmount, double discountPercent,
                        double cashReceived) throws InvalidInputException {
         super(memberId, memberName, itemDescription, originalAmount, discountPercent);
-        if (!Double.isFinite(cashReceived) || cashReceived < getFinalAmount()) {
-            throw new InvalidInputException("Cash received must be at least the final amount.");
-        }
-        this.cashReceived = cashReceived;
+        setCashReceived(cashReceived);
     }
 
     public double getCashReceived() {
         return cashReceived;
+    }
+
+    public final void setCashReceived(double cashReceived) throws InvalidInputException {
+        if (!Double.isFinite(cashReceived) || cashReceived < getFinalAmount()) {
+            throw new InvalidInputException("Cash received must be at least the final amount.");
+        }
+        this.cashReceived = cashReceived;
     }
 
     /**

@@ -45,28 +45,28 @@ public abstract class Person implements Comparable<Person> {
         return phone;
     }
 
-    public void setId(int id) throws InvalidInputException {
+    public final void setId(int id) throws InvalidInputException {
         if (id <= 0) {
             throw new InvalidInputException("ID must be greater than 0.");
         }
         this.id = id;
     }
 
-    public void setName(String name) throws InvalidInputException {
+    public final void setName(String name) throws InvalidInputException {
         if (name == null || name.trim().isEmpty()) {
             throw new InvalidInputException("Name cannot be empty.");
         }
         this.name = name.trim();
     }
 
-    public void setEmail(String email) throws InvalidInputException {
+    public final void setEmail(String email) throws InvalidInputException {
         if (email == null || email.trim().isEmpty() || !email.contains("@")) {
             throw new InvalidInputException("Email must contain '@'.");
         }
         this.email = email.trim();
     }
 
-    public void setPhone(String phone) throws InvalidInputException {
+    public final void setPhone(String phone) throws InvalidInputException {
         if (phone == null || phone.trim().isEmpty()) {
             throw new InvalidInputException("Phone cannot be empty.");
         }

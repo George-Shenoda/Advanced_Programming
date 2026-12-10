@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.sportsclub.model;
 
 import com.sportsclub.exceptions.ActivityFullException;
@@ -9,55 +5,81 @@ import com.sportsclub.exceptions.EntityNotFoundException;
 import com.sportsclub.exceptions.InvalidInputException;
 import com.sportsclub.interfaces.Bookable;
 import java.util.ArrayList;
+import java.util.Locale;
 
+/**
+ * Abstract base class representing a bookable sports activity in the club
+ * (such as a {@link TeamSport}, {@link IndividualSport}, or {@link FitnessClass}).
+ */
 public abstract class SportsActivity implements Comparable<SportsActivity>, Bookable {
 
     private int activityId;
     private String name;
     private double baseFee;
     private int maxCapacity;
-    private ArrayList<Integer> enrolledMemberIds;
+    private final ArrayList<Integer> enrolledMemberIds = new ArrayList<>();
 
-    public SportsActivity(int activityId, String name, double baseFee, int maxCapacity) throws InvalidInputException {
-        // بننادي الـ setters عشان تتحقق من صحة البيانات قبل ما تخزنها
+    /**
+     * Constructs a new {@code SportsActivity} after validating all base fields.
+     *
+     * @param activityId  unique positive identifier
+     * @param name        activity display name (must not be blank)
+     * @param baseFee     base monthly fee in EGP (must be finite and non-negative)
+     * @param maxCapacity maximum number of enrolled members (must be greater than 0)
+     * @throws InvalidInputException if any field fails validation
+     */
+    public SportsActivity(int activityId, String name, double baseFee, int maxCapacity)
+            throws InvalidInputException {
         setActivityId(activityId);
         setName(name);
         setBaseFee(baseFee);
         setMaxCapacity(maxCapacity);
-        this.enrolledMemberIds = new ArrayList<>();
     }
 
-    // --- الدوال المجردة (لازم تتكتب في الكلاسات اللي بتورث) ---
+    /**
+     * Calculates the total monthly fee for this activity in EGP.
+     *
+     * @return calculated monthly fee
+     */
     public abstract double calculateMonthlyFee();
 
+    /**
+     * Returns the category label of this activity (e.g., "Team Sport").
+     *
+     * @return activity type label
+     */
     public abstract String getActivityType();
 
+    /**
+     * Returns a formatted summary of subtype-specific details.
+     *
+     * @return activity details string
+     */
     public abstract String getDetails();
 
-    // --- الترتيب (Comparable) ---
     @Override
     public int compareTo(SportsActivity other) {
-        double myFee = this.calculateMonthlyFee();
-        double otherFee = other.calculateMonthlyFee();
-
-        if (myFee < otherFee) {
-            return -1;
-        } else if (myFee > otherFee) {
+        if (other == null) {
             return 1;
-        } else {
-            // لو السعر متساوي، نرتب أبجدياً حسب الاسم
-            return this.name.compareToIgnoreCase(other.name);
         }
+        int feeCompare = Double.compare(this.calculateMonthlyFee(), other.calculateMonthlyFee());
+        if (feeCompare != 0) {
+            return feeCompare;
+        }
+        int nameCompare = this.name.compareToIgnoreCase(other.name);
+        return (nameCompare != 0) ? nameCompare : Integer.compare(this.activityId, other.activityId);
     }
 
-    // --- دوال الحجز (Bookable) ---
     @Override
     public void bookSpot(int memberId) throws ActivityFullException {
-        if (enrolledMemberIds.size() >= maxCapacity) {
-            throw new ActivityFullException("Activity is full! Max capacity reached.");
+        if (memberId <= 0) {
+            throw new IllegalArgumentException("Member ID must be greater than 0.");
         }
         if (isBookedBy(memberId)) {
-            return; // العضو مسجل بالفعل
+            return;
+        }
+        if (enrolledMemberIds.size() >= maxCapacity) {
+            throw new ActivityFullException("Activity is full! Max capacity reached.");
         }
         enrolledMemberIds.add(memberId);
     }
@@ -67,7 +89,6 @@ public abstract class SportsActivity implements Comparable<SportsActivity>, Book
         if (!isBookedBy(memberId)) {
             throw new EntityNotFoundException("Member ID " + memberId + " is not booked in this activity.");
         }
-        // بنستخدم Integer.valueOf عشان يمسح الرقم نفسه مش الـ index
         enrolledMemberIds.remove(Integer.valueOf(memberId));
     }
 
@@ -81,7 +102,6 @@ public abstract class SportsActivity implements Comparable<SportsActivity>, Book
         return enrolledMemberIds.contains(memberId);
     }
 
-    // --- Getters & TableView Helpers ---
     public int getActivityId() {
         return activityId;
     }
@@ -106,36 +126,51 @@ public abstract class SportsActivity implements Comparable<SportsActivity>, Book
         return calculateMonthlyFee();
     }
 
+    /**
+     * Returns a defensive copy of the enrolled member IDs so callers
+     * cannot bypass capacity validation.
+     *
+     * @return a new {@link ArrayList} containing enrolled member IDs
+     */
     public ArrayList<Integer> getEnrolledMemberIds() {
-        return enrolledMemberIds;
+        return new ArrayList<>(enrolledMemberIds);
     }
 
-    // --- Setters مع التحقق من المدخلات (Validation) ---
-    public void setActivityId(int activityId) throws InvalidInputException {
+    public final void setActivityId(int activityId) throws InvalidInputException {
         if (activityId <= 0) {
             throw new InvalidInputException("Activity ID must be greater than 0.");
         }
         this.activityId = activityId;
     }
 
-    public void setName(String name) throws InvalidInputException {
+    public final void setName(String name) throws InvalidInputException {
         if (name == null || name.trim().isEmpty()) {
             throw new InvalidInputException("Activity name cannot be empty.");
         }
-        this.name = name;
+        this.name = name.trim();
     }
 
-    public void setBaseFee(double baseFee) throws InvalidInputException {
-        if (baseFee < 0) {
-            throw new InvalidInputException("Base fee cannot be negative.");
+    public final void setBaseFee(double baseFee) throws InvalidInputException {
+        if (!Double.isFinite(baseFee) || baseFee < 0) {
+            throw new InvalidInputException("Base fee must be a valid non-negative number.");
         }
         this.baseFee = baseFee;
     }
 
-    public void setMaxCapacity(int maxCapacity) throws InvalidInputException {
+    public final void setMaxCapacity(int maxCapacity) throws InvalidInputException {
         if (maxCapacity <= 0) {
             throw new InvalidInputException("Max capacity must be greater than 0.");
         }
+        if (maxCapacity < enrolledMemberIds.size()) {
+            throw new InvalidInputException(
+                    "Max capacity cannot be less than currently enrolled members (" + enrolledMemberIds.size() + ").");
+        }
         this.maxCapacity = maxCapacity;
+    }
+
+    @Override
+    public String toString() {
+        return "#" + activityId + " " + name + " (" + getActivityType() + ") - "
+                + String.format(Locale.US, "%.2f EGP/mo", calculateMonthlyFee());
     }
 }
