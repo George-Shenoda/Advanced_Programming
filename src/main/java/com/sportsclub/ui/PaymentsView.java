@@ -6,7 +6,9 @@ import com.sportsclub.exceptions.PaymentFailedException;
 import com.sportsclub.model.CardPayment;
 import com.sportsclub.model.CashPayment;
 import com.sportsclub.model.Member;
+import javafx.scene.layout.Region;
 import com.sportsclub.model.Payment;
+import com.sportsclub.model.SportsActivity;
 import com.sportsclub.service.ClubManager;
 import com.sportsclub.service.DataSeeder;
 import com.sportsclub.service.PaymentManager;
@@ -17,6 +19,8 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.print.PageLayout;
+import javafx.print.PrinterJob;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -24,15 +28,14 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.scene.transform.Scale;
+import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 /**
@@ -48,11 +51,13 @@ public class PaymentsView {
     private final PaymentManager paymentManager;
     private final ObservableList<Payment> rows;
     private final ObservableList<Member> memberOptions = FXCollections.observableArrayList();
+    private final ObservableList<SportsActivity> activityOptions = FXCollections.observableArrayList();
     private final VBox root;
 
     private final ComboBox<Member> memberPicker = new ComboBox<>(memberOptions);
     private final TextField memberIdField = new TextField();
     private final TextField memberNameField = new TextField();
+    private final ComboBox<SportsActivity> activityPicker = new ComboBox<>(activityOptions);
     private final TextField itemField = new TextField();
     private final TextField amountField = new TextField();
     private final TextField discountField = new TextField("0");
@@ -63,8 +68,11 @@ public class PaymentsView {
     private final TextField cvvField = new TextField();
     private final Label finalAmountLabel = new Label("0.00 EGP");
     private final Label formMessage = new Label();
-    private final TextArea receiptArea = new TextArea();
+    private final VBox receiptContainer = new VBox(12);
     private final TableView<Payment> historyTable = new TableView<>();
+
+    private Payment lastReceiptPayment;
+    private String lastAutoFilledItem = "";
 
     public PaymentsView() {
         this(createDefaultClubManager());
@@ -92,19 +100,32 @@ public class PaymentsView {
     }
 
     /**
-     * Refreshes the member selector and payment history table from {@link ClubManager}.
+     * Refreshes the member selector, activity selector, and payment history table
+     * from {@link ClubManager}.
      */
     public final void refresh() {
-        Member previouslySelected = memberPicker.getValue();
+        Member previouslySelectedMember = memberPicker.getValue();
         memberOptions.setAll(clubManager.getMembers());
-        if (previouslySelected != null) {
+        if (previouslySelectedMember != null) {
             for (Member m : memberOptions) {
-                if (m.getId() == previouslySelected.getId()) {
+                if (m.getId() == previouslySelectedMember.getId()) {
                     memberPicker.setValue(m);
                     break;
                 }
             }
         }
+
+        SportsActivity previouslySelectedActivity = activityPicker.getValue();
+        activityOptions.setAll(clubManager.getActivities());
+        if (previouslySelectedActivity != null) {
+            for (SportsActivity a : activityOptions) {
+                if (a.getActivityId() == previouslySelectedActivity.getActivityId()) {
+                    activityPicker.setValue(a);
+                    break;
+                }
+            }
+        }
+
         rows.setAll(clubManager.getPaymentHistory());
     }
 
@@ -122,8 +143,8 @@ public class PaymentsView {
         HBox topContent = new HBox(16, formCard, receiptCard);
         HBox.setHgrow(formCard, Priority.ALWAYS);
         HBox.setHgrow(receiptCard, Priority.ALWAYS);
-        formCard.setPrefWidth(520);
-        receiptCard.setPrefWidth(390);
+        formCard.setMinWidth(460);
+        receiptCard.setMinWidth(380);
 
         VBox content = new VBox(16, heading, subtitle, topContent, historyCard);
         content.setPadding(new Insets(26));
@@ -170,6 +191,35 @@ public class PaymentsView {
             }
         });
 
+        activityPicker.setPromptText("Select activity to auto-fill fee (optional)");
+        activityPicker.setMaxWidth(Double.MAX_VALUE);
+        activityPicker.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(SportsActivity a) {
+                if (a == null) {
+                    return "";
+                }
+                return "#" + a.getActivityId() + " - " + a.getName()
+                        + " (" + String.format(Locale.US, "%.2f", a.calculateMonthlyFee()) + " EGP)";
+            }
+
+            @Override
+            public SportsActivity fromString(String string) {
+                return null;
+            }
+        });
+        activityPicker.valueProperty().addListener((obs, oldVal, selected) -> {
+            if (selected != null) {
+                String generatedDesc = selected.getName() + " Monthly Subscription";
+                if (itemField.getText().isBlank() || itemField.getText().equals(lastAutoFilledItem)) {
+                    itemField.setText(generatedDesc);
+                    lastAutoFilledItem = generatedDesc;
+                }
+                amountField.setText(String.format(Locale.US, "%.2f", selected.calculateMonthlyFee()));
+                updateFinalAmount();
+            }
+        });
+
         memberIdField.setPromptText("e.g. 1");
         memberNameField.setPromptText("Member full name");
         itemField.setPromptText("e.g. Swimming monthly subscription");
@@ -192,10 +242,11 @@ public class PaymentsView {
         addField(grid, 0, "Registered member", memberPicker);
         addField(grid, 1, "Member ID", memberIdField);
         addField(grid, 2, "Member name", memberNameField);
-        addField(grid, 3, "Activity / subscription", itemField);
-        addField(grid, 4, "Original amount (EGP)", amountField);
-        addField(grid, 5, "Discount (%)", discountField);
-        addField(grid, 6, "Payment method", methodBox);
+        addField(grid, 3, "Activity", activityPicker);
+        addField(grid, 4, "Activity / subscription", itemField);
+        addField(grid, 5, "Original amount (EGP)", amountField);
+        addField(grid, 6, "Discount (%)", discountField);
+        addField(grid, 7, "Payment method", methodBox);
 
         Label amountCaption = new Label("AMOUNT TO PAY");
         amountCaption.getStyleClass().add("stat-caption");
@@ -212,6 +263,7 @@ public class PaymentsView {
         amountField.textProperty().addListener((obs, oldValue, newValue) -> updateFinalAmount());
         discountField.textProperty().addListener((obs, oldValue, newValue) -> updateFinalAmount());
         updateMethodFields();
+        updateFinalAmount();
 
         Button payButton = new Button("Process payment");
         payButton.setDefaultButton(true);
@@ -236,33 +288,169 @@ public class PaymentsView {
         return card;
     }
 
+    private void printReceipt() {
+        if (lastReceiptPayment == null) {
+            showMessage("Process a payment first to print or save a PDF receipt.", "msg-info");
+            return;
+        }
+
+        PrinterJob job = PrinterJob.createPrinterJob();
+        if (job == null) {
+            showMessage("No printer or PDF print service is available on this system.", "msg-error");
+            return;
+        }
+
+        Window owner = (root.getScene() != null) ? root.getScene().getWindow() : null;
+        if (!job.showPrintDialog(owner)) {
+            showMessage("Print / Save PDF cancelled.", "msg-info");
+            return;
+        }
+
+        PageLayout pageLayout = job.getJobSettings().getPageLayout();
+        double width = receiptContainer.getBoundsInLocal().getWidth();
+        double height = receiptContainer.getBoundsInLocal().getHeight();
+        if (width <= 0) {
+            width = receiptContainer.prefWidth(-1);
+        }
+        if (height <= 0) {
+            height = receiptContainer.prefHeight(width > 0 ? width : 340);
+        }
+
+        double scaleX = (width > 0) ? pageLayout.getPrintableWidth() / width : 1.0;
+        double scaleY = (height > 0) ? pageLayout.getPrintableHeight() / height : 1.0;
+        double scale = Math.min(1.0, Math.min(scaleX, scaleY));
+
+        Scale printScale = new Scale(scale, scale);
+        receiptContainer.getTransforms().add(printScale);
+
+        try {
+            boolean printed = job.printPage(pageLayout, receiptContainer);
+            if (printed && job.endJob()) {
+                showMessage("Receipt sent to printer / PDF output successfully.", "msg-success");
+            } else {
+                job.cancelJob();
+                showMessage("Failed to print or save PDF receipt.", "msg-error");
+            }
+        } finally {
+            receiptContainer.getTransforms().remove(printScale);
+        }
+    }
+
     private VBox buildReceiptCard() {
         Label title = sectionTitle("Receipt preview");
-        receiptArea.setEditable(false);
-        receiptArea.setWrapText(true);
-        receiptArea.setPromptText("A receipt will appear here after a successful payment.");
-        receiptArea.setPrefRowCount(19);
-        receiptArea.getStyleClass().add("receipt-area");
-        VBox.setVgrow(receiptArea, Priority.ALWAYS);
 
-        Button copyButton = new Button("Copy receipt");
-        copyButton.getStyleClass().add("secondary-btn");
-        copyButton.setPadding(new Insets(8, 14, 8, 14));
-        copyButton.setOnAction(e -> {
-            if (receiptArea.getText().isBlank()) {
-                showMessage("No receipt to copy yet.", "msg-info");
-                return;
-            }
-            ClipboardContent clip = new ClipboardContent();
-            clip.putString(receiptArea.getText());
-            Clipboard.getSystemClipboard().setContent(clip);
-            showMessage("Receipt copied to clipboard.", "msg-info");
-        });
+        receiptContainer.setPadding(new Insets(14));
+        receiptContainer.setMaxWidth(Double.MAX_VALUE);
+        receiptContainer.getStyleClass().add("receipt-sheet");
+        VBox.setVgrow(receiptContainer, Priority.ALWAYS);
+        renderReceipt(null);
 
-        VBox card = new VBox(12, title, receiptArea, copyButton);
+        Button printButton = new Button("Print / Save PDF");
+        printButton.getStyleClass().add("primary-btn");
+        printButton.setPadding(new Insets(8, 16, 8, 16));
+        printButton.setOnAction(e -> printReceipt());
+
+        VBox card = new VBox(12, title, receiptContainer, printButton);
         card.setPadding(new Insets(18));
         card.getStyleClass().add("ui-card");
         return card;
+    }
+
+    private void renderReceipt(Payment payment) {
+        receiptContainer.getChildren().clear();
+
+        if (payment == null) {
+            receiptContainer.setAlignment(Pos.CENTER);
+            Label emptyLbl = new Label("A receipt will appear here after a successful payment.");
+            emptyLbl.setWrapText(true);
+            emptyLbl.getStyleClass().add("receipt-empty-label");
+            receiptContainer.getChildren().add(emptyLbl);
+            return;
+        }
+
+        receiptContainer.setAlignment(Pos.TOP_LEFT);
+
+        Label clubName = new Label("SPORTS CLUB");
+        clubName.setMinWidth(Region.USE_PREF_SIZE);
+        clubName.getStyleClass().add("receipt-club-name");
+
+        Label badge = new Label(payment.getStatus());
+        badge.setMinWidth(Region.USE_PREF_SIZE);
+        badge.getStyleClass().add("receipt-badge-paid");
+
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        HBox topHeader = new HBox(8, clubName, headerSpacer, badge);
+        topHeader.setAlignment(Pos.CENTER_LEFT);
+        topHeader.setMaxWidth(Double.MAX_VALUE);
+
+        VBox metaBlock = new VBox(6,
+                receiptRow("Receipt ID", payment.getPaymentId()),
+                receiptRow("Date", payment.getPaymentDate().format(TABLE_DATE_FORMAT)),
+                receiptRow("Member", "#" + payment.getMemberId() + " · " + payment.getMemberName()),
+                receiptRow("Item", payment.getItemDescription()),
+                receiptRow("Method", payment.getPaymentMethod()));
+
+        VBox dash1 = new VBox();
+        dash1.getStyleClass().add("receipt-divider");
+
+        double original = payment.getOriginalAmount();
+        double discountPct = payment.getDiscountPercent();
+        double discountVal = original - payment.getFinalAmount();
+
+        VBox breakdownBlock = new VBox(6,
+                receiptRow("Original amount", String.format(Locale.US, "%.2f EGP", original)),
+                receiptRow(String.format(Locale.US, "Discount (%.2f%%)", discountPct),
+                        String.format(Locale.US, "-%.2f EGP", discountVal)));
+
+        if (payment instanceof CashPayment cash) {
+            breakdownBlock.getChildren().addAll(
+                    receiptRow("Cash received", String.format(Locale.US, "%.2f EGP", cash.getCashReceived())),
+                    receiptRow("Change", String.format(Locale.US, "%.2f EGP", cash.getChange())));
+        }
+
+        VBox dash2 = new VBox();
+        dash2.getStyleClass().add("receipt-divider");
+
+        Label totalLbl = new Label("FINAL AMOUNT");
+        totalLbl.setMinWidth(Region.USE_PREF_SIZE);
+        totalLbl.getStyleClass().add("receipt-total-label");
+
+        Label totalVal = new Label(String.format(Locale.US, "%.2f EGP", payment.getFinalAmount()));
+        totalVal.setMinWidth(Region.USE_PREF_SIZE);
+        totalVal.getStyleClass().add("receipt-total-value");
+
+        Region totalSpacer = new Region();
+        HBox.setHgrow(totalSpacer, Priority.ALWAYS);
+        HBox totalRow = new HBox(8, totalLbl, totalSpacer, totalVal);
+        totalRow.setAlignment(Pos.CENTER_LEFT);
+        totalRow.setMaxWidth(Double.MAX_VALUE);
+
+        Label thankYou = new Label("Thank you for choosing our sports club!");
+        thankYou.setWrapText(true);
+        thankYou.getStyleClass().add("receipt-footer-note");
+
+        receiptContainer.getChildren().addAll(
+                topHeader, metaBlock, dash1, breakdownBlock, dash2, totalRow, thankYou);
+    }
+
+    private HBox receiptRow(String key, String value) {
+        Label k = new Label(key);
+        k.setMinWidth(Region.USE_PREF_SIZE);
+        k.getStyleClass().add("receipt-meta-label");
+
+        Label v = new Label(value);
+        v.setMinWidth(Region.USE_PREF_SIZE);
+        v.setAlignment(Pos.CENTER_RIGHT);
+        v.getStyleClass().add("receipt-meta-value");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox row = new HBox(10, k, spacer, v);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setMaxWidth(Double.MAX_VALUE);
+        return row;
     }
 
     private VBox buildHistoryCard() {
@@ -369,7 +557,8 @@ public class PaymentsView {
 
             clubManager.recordPayment(payment);
             rows.setAll(clubManager.getPaymentHistory());
-            receiptArea.setText(payment.generateReceipt());
+            lastReceiptPayment = payment;
+            renderReceipt(payment);
             showMessage("Payment completed successfully. "
                     + (payment instanceof CashPayment cash
                             ? String.format(Locale.US, "Change: %.2f EGP", cash.getChange())
@@ -390,6 +579,8 @@ public class PaymentsView {
 
     private void clearForm() {
         memberPicker.setValue(null);
+        activityPicker.setValue(null);
+        lastAutoFilledItem = "";
         memberIdField.clear();
         memberNameField.clear();
         itemField.clear();

@@ -49,7 +49,7 @@ public class MembersCoachesView {
     private final TextField memberEmailField = new TextField();
     private final TextField memberPhoneField = new TextField();
     private final ComboBox<String> tierBox = new ComboBox<>();
-    private final TextField vipDiscountField = new TextField("15");
+    private final TextField vipDiscountField = new TextField();
     private final CheckBox lockerBox = new CheckBox("Personal locker included");
     private final VBox vipFieldsBox = new VBox(8);
 
