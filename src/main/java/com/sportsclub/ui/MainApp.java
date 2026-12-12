@@ -1,5 +1,7 @@
 package com.sportsclub.ui;
 
+import com.sportsclub.service.ClubManager;
+import com.sportsclub.service.DataSeeder;
 import java.io.InputStream;
 import java.net.URL;
 import javafx.application.Application;
@@ -33,7 +35,8 @@ public class MainApp extends Application {
     private Button activeBtn;
     private boolean isMaximized = false;
     private double prevX, prevY, prevW, prevH;
-
+    private final ClubManager clubManager = new ClubManager();
+            
     @Override
     public void start(Stage stage) {
         stage.initStyle(StageStyle.UNDECORATED);
@@ -251,8 +254,11 @@ public class MainApp extends Application {
             path.setContent("M 2,2 H 10 V 10 H 2 Z");
         }
     }
-
+    
+    
     private VBox buildSidebar() {
+        DataSeeder.seed(clubManager);
+
         Label brandTitle = new Label("Sports Club");
         brandTitle.getStyleClass().add("sidebar-title");
 
@@ -268,19 +274,26 @@ public class MainApp extends Application {
         Button schedulesBtn = createNavButton("Schedules");
         Button paymentsBtn = createNavButton("Payments");
 
-        Node dashboardView = createPlaceholder("Dashboard View");
+        DashboardView dashboardView = new DashboardView(clubManager);
+        PaymentsView paymentsView = new PaymentsView(clubManager);
+
         Node activitiesView = createPlaceholder("Activities View");
         Node peopleView = createPlaceholder("Members & Coaches View");
         Node schedulesView = createPlaceholder("Schedules View");
-        Node paymentsView = createPlaceholder("Payments View");
 
-        dashboardBtn.setOnAction(e -> switchView(dashboardBtn, dashboardView));
+        dashboardBtn.setOnAction(e -> {
+            dashboardView.refresh();
+            switchView(dashboardBtn, dashboardView.getView());
+        });
         activitiesBtn.setOnAction(e -> switchView(activitiesBtn, activitiesView));
         peopleBtn.setOnAction(e -> switchView(peopleBtn, peopleView));
         schedulesBtn.setOnAction(e -> switchView(schedulesBtn, schedulesView));
-        paymentsBtn.setOnAction(e -> switchView(paymentsBtn, paymentsView));
+        paymentsBtn.setOnAction(e -> {
+            paymentsView.refresh();
+            switchView(paymentsBtn, paymentsView.getView());
+        });
 
-        switchView(dashboardBtn, dashboardView);
+        switchView(dashboardBtn, dashboardView.getView());
 
         VBox sidebar = new VBox(8, header, dashboardBtn, activitiesBtn, peopleBtn, schedulesBtn, paymentsBtn);
         sidebar.setPrefWidth(230);
