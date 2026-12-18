@@ -275,19 +275,27 @@ public class MainApp extends Application {
         Button paymentsBtn = createNavButton("Payments");
 
         DashboardView dashboardView = new DashboardView(clubManager);
+        ActivitiesView activitiesView = new ActivitiesView(clubManager);
+        MembersCoachesView peopleView = new MembersCoachesView(clubManager);
+        SchedulesView schedulesView = new SchedulesView(clubManager);
         PaymentsView paymentsView = new PaymentsView(clubManager);
-
-        Node activitiesView = createPlaceholder("Activities View");
-        Node peopleView = createPlaceholder("Members & Coaches View");
-        Node schedulesView = createPlaceholder("Schedules View");
 
         dashboardBtn.setOnAction(e -> {
             dashboardView.refresh();
             switchView(dashboardBtn, dashboardView.getView());
         });
-        activitiesBtn.setOnAction(e -> switchView(activitiesBtn, activitiesView));
-        peopleBtn.setOnAction(e -> switchView(peopleBtn, peopleView));
-        schedulesBtn.setOnAction(e -> switchView(schedulesBtn, schedulesView));
+        activitiesBtn.setOnAction(e -> {
+            activitiesView.refresh();
+            switchView(activitiesBtn, activitiesView.getView());
+        });
+        peopleBtn.setOnAction(e -> {
+            peopleView.refresh();
+            switchView(peopleBtn, peopleView.getView());
+        });
+        schedulesBtn.setOnAction(e -> {
+            schedulesView.refresh();
+            switchView(schedulesBtn, schedulesView.getView());
+        });
         paymentsBtn.setOnAction(e -> {
             paymentsView.refresh();
             switchView(paymentsBtn, paymentsView.getView());
